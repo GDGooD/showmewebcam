@@ -212,6 +212,7 @@ Clone the repository with submodules:
 Then inside it run build command:
   - `./build-showmewebcam.sh raspberrypi0w` to build Raspberry Pi Zero W (with Wifi) image.
   - `./build-showmewebcam.sh raspberrypi0` to build Raspberry Pi Zero (without Wifi) image.
+  - `./build-showmewebcam.sh raspberrypizero2w` to build Raspberry Pi Zero 2 W image.
   - `./build-showmewebcam.sh raspberrypi4` to build Raspberry Pi 4 image.
 
 The resulting image `sdcard.img` will be in the `output/$BOARDNAME/images` folder.
