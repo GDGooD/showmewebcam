@@ -4,8 +4,8 @@ After=usb-gadget-config.service
 
 [Service]
 ExecStart=/opt/uvc-webcam/start-webcam.sh
-StandardOutput=syslog
-StandardError=syslog
+StandardOutput=journal
+StandardError=journal
 SyslogIdentifier=piwebcam
 WorkingDirectory=/tmp
 
