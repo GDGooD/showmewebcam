@@ -14,7 +14,7 @@ defaults:
 
 jobs:
   shellcheck:
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-26.04
 
     steps:
       - name: Checkout Code

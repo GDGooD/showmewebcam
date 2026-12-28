@@ -18,7 +18,7 @@ defaults:
 
 jobs:
   build:
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-26.04
     env:
       BUILDROOT_DIR: 'buildroot'
 
@@ -85,7 +85,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-26.04
     needs: build
 
     steps:
