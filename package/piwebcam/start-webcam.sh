@@ -22,4 +22,17 @@ else
   logger -t "$LOGGER_TAG" "No camera.txt found in boot"
 fi
 
-exec /opt/uvc-webcam/uvc-gadget -l -p 21 -b 3 -u /dev/video1 -v /dev/video0
+GPIO_PIN=21
+for chip in /sys/class/gpio/gpiochip*; do
+  if [ -f "$chip/label" ] && [ -f "$chip/base" ]; then
+    case "$(cat "$chip/label")" in
+      pinctrl-bcm*)
+        GPIO_BASE=$(cat "$chip/base")
+        GPIO_PIN=$((GPIO_BASE + 21))
+        break
+        ;;
+    esac
+  fi
+done
+
+exec /opt/uvc-webcam/uvc-gadget -l -p "$GPIO_PIN" -b 3 -u /dev/video1 -v /dev/video0

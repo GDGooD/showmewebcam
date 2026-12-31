@@ -1,0 +1,116 @@
+From: Show-me Webcam Project
+Subject: [PATCH] usb: dwc2: gadget: fix BDMA ISOC-IN streaming without touching bulk endpoints
+
+On Raspberry Pi BCM2835/BCM2837 dwc2 (BDMA mode), calling
+dwc2_hsotg_ep_stop_xfr() and flushing the TX FIFO inside the NAK hard-IRQ
+handler for active ISOC-IN endpoints wedges the dwc2 controller/USB bus
+under UVC streaming.
+
+Restore simple next-microframe ISOC-IN scheduling (for interval == 1) in
+dwc2_hsotg_start_req(), complete ISOC-IN on XFERCOMPL/EPDISBLD, and start
+queued ISOC-IN requests from dwc2_gadget_handle_nak() without stopping the
+endpoint or touching DIEPMSK / non-isochronous (bulk/ACM) endpoints.
+
+--- a/drivers/usb/dwc2/gadget.c
++++ b/drivers/usb/dwc2/gadget.c
+@@ -1187,21 +1187,14 @@
+ 		}
+ 	}
+ 
+-	if (hs_ep->isochronous) {
+-		if (!dwc2_gadget_target_frame_elapsed(hs_ep)) {
+-			if (hs_ep->interval == 1) {
+-				if (hs_ep->target_frame & 0x1)
+-					ctrl |= DXEPCTL_SETODDFR;
+-				else
+-					ctrl |= DXEPCTL_SETEVENFR;
+-			}
+-			ctrl |= DXEPCTL_CNAK;
+-		} else {
+-			hs_req->req.frame_number = hs_ep->target_frame;
+-			hs_req->req.actual = 0;
+-			dwc2_hsotg_complete_request(hsotg, hs_ep, hs_req, -ENODATA);
+-			return;
+-		}
++	if (hs_ep->isochronous && hs_ep->interval == 1) {
++		hs_ep->target_frame = dwc2_hsotg_read_frameno(hsotg);
++		dwc2_gadget_incr_frame_num(hs_ep);
++
++		if (hs_ep->target_frame & 0x1)
++			ctrl |= DXEPCTL_SETODDFR;
++		else
++			ctrl |= DXEPCTL_SETEVENFR;
+ 	}
+ 
+ 	ctrl |= DXEPCTL_EPENA;	/* ensure ep enabled */
+@@ -2837,6 +2830,11 @@
+ 
+ 		dwc2_hsotg_txfifo_flush(hsotg, hs_ep->fifo_index);
+ 
++		if (hs_ep->isochronous) {
++			dwc2_hsotg_complete_in(hsotg, hs_ep);
++			return;
++		}
++
+ 		if ((epctl & DXEPCTL_STALL) && (epctl & DXEPCTL_EPTYPE_BULK)) {
+ 			int dctl = dwc2_readl(hsotg, DCTL);
+ 
+@@ -2956,9 +2954,7 @@
+ static void dwc2_gadget_handle_nak(struct dwc2_hsotg_ep *hs_ep)
+ {
+ 	struct dwc2_hsotg *hsotg = hs_ep->parent;
+-	struct dwc2_hsotg_req *hs_req;
+ 	int dir_in = hs_ep->dir_in;
+-	u32 ctrl;
+ 
+ 	if (!dir_in || !hs_ep->isochronous)
+ 		return;
+@@ -3000,29 +2996,15 @@
+ 
+ 			dwc2_writel(hsotg, ctrl, DIEPCTL(hs_ep->index));
+ 		}
++
++		dwc2_gadget_incr_frame_num(hs_ep);
+ 	}
+ 
+ 	if (using_desc_dma(hsotg))
+ 		return;
+ 
+-	ctrl = dwc2_readl(hsotg, DIEPCTL(hs_ep->index));
+-	if (ctrl & DXEPCTL_EPENA)
+-		dwc2_hsotg_ep_stop_xfr(hsotg, hs_ep);
+-	else
+-		dwc2_hsotg_txfifo_flush(hsotg, hs_ep->fifo_index);
+-
+-	while (dwc2_gadget_target_frame_elapsed(hs_ep)) {
+-		hs_req = get_ep_head(hs_ep);
+-		if (hs_req) {
+-			hs_req->req.frame_number = hs_ep->target_frame;
+-			hs_req->req.actual = 0;
+-			dwc2_hsotg_complete_request(hsotg, hs_ep, hs_req, -ENODATA);
+-		}
+-
+-		dwc2_gadget_incr_frame_num(hs_ep);
+-		/* Update current frame number value. */
+-		hsotg->frame_number = dwc2_hsotg_read_frameno(hsotg);
+-	}
++	if (hs_ep->interval > 1)
++		dwc2_gadget_incr_frame_num(hs_ep);
+ 
+ 	if (!hs_ep->req)
+ 		dwc2_gadget_start_next_request(hs_ep);
+@@ -3088,8 +3070,12 @@
+ 			 * need to look at completing IN requests here
+ 			 * if operating slave mode
+ 			 */
+-			if (!hs_ep->isochronous || !(ints & DXEPINT_NAKINTRPT))
+-				dwc2_hsotg_complete_in(hsotg, hs_ep);
++			if (hs_ep->isochronous && hs_ep->interval > 1)
++				dwc2_gadget_incr_frame_num(hs_ep);
++
++			dwc2_hsotg_complete_in(hsotg, hs_ep);
++			if (ints & DXEPINT_NAKINTRPT)
++				ints &= ~DXEPINT_NAKINTRPT;
+ 
+ 			if (idx == 0 && !hs_ep->req)
+ 				dwc2_hsotg_enqueue_setup(hsotg);

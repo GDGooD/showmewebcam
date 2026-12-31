@@ -60,7 +60,11 @@ config_frame () {
   echo 333333                      > "$FRAMEDIR"/dwDefaultFrameInterval
   echo $((WIDTH * HEIGHT * 80))    > "$FRAMEDIR"/dwMinBitRate
   echo $((WIDTH * HEIGHT * 160))   > "$FRAMEDIR"/dwMaxBitRate
-  echo $((WIDTH * HEIGHT * 2))     > "$FRAMEDIR"/dwMaxVideoFrameBufferSize
+  if [ "$FORMAT" = "mjpeg" ] ; then
+    echo $((WIDTH * HEIGHT))       > "$FRAMEDIR"/dwMaxVideoFrameBufferSize
+  else
+    echo $((WIDTH * HEIGHT * 2))   > "$FRAMEDIR"/dwMaxVideoFrameBufferSize
+  fi
   cat <<EOF > "$FRAMEDIR"/dwFrameInterval
 333333
 400000
@@ -92,7 +96,9 @@ config_usb_webcam () {
   ln -s functions/uvc.usb0/streaming/uncompressed/u functions/uvc.usb0/streaming/header/h
   ln -s functions/uvc.usb0/streaming/header/h       functions/uvc.usb0/streaming/class/fs
   ln -s functions/uvc.usb0/streaming/header/h       functions/uvc.usb0/streaming/class/hs
+  ln -s functions/uvc.usb0/streaming/header/h       functions/uvc.usb0/streaming/class/ss
   ln -s functions/uvc.usb0/control/header/h         functions/uvc.usb0/control/class/fs
+  ln -s functions/uvc.usb0/control/header/h         functions/uvc.usb0/control/class/ss
 
   ln -s functions/uvc.usb0 configs/c.1/uvc.usb0
 }

@@ -50,7 +50,7 @@ jobs:
             buildroot
           # Stupid hack to invalidate cache from UI
           # https://github.com/actions/cache/issues/2#issuecomment-673493515
-          key: ${{ matrix.raspberry }}-${{ env.BUILDROOT_DIR }}-${{ env.BUILDROOT_VERSION }}-${{ secrets.CACHE_VERSION }}
+          key: ${{ matrix.raspberry }}-${{ env.BUILDROOT_DIR }}-${{ env.BUILDROOT_VERSION }}-${{ hashFiles('configs/config', format('configs/{0}', matrix.raspberry), 'board/linux-fragment.config', 'patches/linux-custom/*') }}-${{ secrets.CACHE_VERSION }}
 
       # Github Actions are sometimes blocked from this mirror
       # https://github.com/actions/virtual-environments/issues/2577

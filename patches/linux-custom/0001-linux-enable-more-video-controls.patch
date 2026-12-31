@@ -2,7 +2,7 @@ diff --git a/drivers/usb/gadget/function/f_uvc.c b/drivers/usb/gadget/function/f
 index fb0a892..5c850be 100644
 --- a/drivers/usb/gadget/function/f_uvc.c
 +++ b/drivers/usb/gadget/function/f_uvc.c
-@@ -34,6 +34,20 @@
+@@ -33,6 +33,20 @@
  module_param_named(trace, uvc_gadget_trace_param, uint, 0644);
  MODULE_PARM_DESC(trace, "Trace level bitmask");
  
@@ -23,7 +23,7 @@ index fb0a892..5c850be 100644
  /* --------------------------------------------------------------------------
   * Function descriptors
   */
-@@ -807,9 +821,9 @@
+@@ -892,9 +906,9 @@
  	cd->wObjectiveFocalLengthMax	= cpu_to_le16(0);
  	cd->wOcularFocalLength		= cpu_to_le16(0);
  	cd->bControlSize		= 3;
@@ -36,7 +36,7 @@ index fb0a892..5c850be 100644
  
  	pd = &opts->uvc_processing;
  	pd->bLength			= UVC_DT_PROCESSING_UNIT_SIZE(2);
-@@ -819,9 +833,9 @@
+@@ -904,9 +918,9 @@
  	pd->bSourceID			= 1;
  	pd->wMaxMultiplier		= cpu_to_le16(16*1024);
  	pd->bControlSize		= 2;

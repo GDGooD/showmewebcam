@@ -1,0 +1,22 @@
+From: Show-me Webcam Project
+Subject: [PATCH] Use /sys/class/leds/ACT when available (Linux 6.x)
+
+Raspberry Pi Linux 6.x device trees renamed the onboard ACT LED sysfs
+entry from /sys/class/leds/led0 to /sys/class/leds/ACT. Prefer ACT when
+present and fall back to led0 for older kernels.
+
+--- a/uvc-gadget.c
++++ b/uvc-gadget.c
+@@ -113,7 +113,11 @@
+     FILE * sys_file;
+     char path[255];
+ 
+-    strcpy(path, "/sys/class/leds/led0/");
++    if (access("/sys/class/leds/ACT", F_OK) == 0) {
++        strcpy(path, "/sys/class/leds/ACT/");
++    } else {
++        strcpy(path, "/sys/class/leds/led0/");
++    }
+ 
+     switch(type) {
+         case LED_TRIGGER:

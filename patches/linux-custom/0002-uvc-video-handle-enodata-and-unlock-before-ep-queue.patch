@@ -1,0 +1,40 @@
+From: Show-me Webcam Project
+Subject: [PATCH] usb: gadget: uvc: handle -ENODATA from dwc2 and unlock irqlock before ep_queue
+
+On Raspberry Pi dwc2 in BDMA mode, missed ISOC transfers complete with
+-ENODATA (-61) rather than -EXDEV (-18). Handle -ENODATA alongside -EXDEV
+(ignoring zero-length padding packets, matching upstream commit
+ab9ffa51d5a2) so missed microframes do not cancel the video queue.
+
+Also drop queue->irqlock before calling uvcg_video_ep_queue() in
+uvcg_video_pump(), because dwc2_hsotg_start_req() can synchronously
+complete an elapsed ISOC request with -ENODATA inside usb_ep_queue(),
+causing uvc_video_complete() -> uvcg_complete_buffer() to deadlock on
+queue->irqlock.
+
+--- a/drivers/usb/gadget/function/uvc_video.c
++++ b/drivers/usb/gadget/function/uvc_video.c
+@@ -264,8 +264,10 @@
+ 		break;
+ 
+ 	case -EXDEV:
++	case -ENODATA:
+ 		uvcg_dbg(&video->uvc->func, "VS request missed xfer.\n");
+-		queue->flags |= UVC_QUEUE_DROP_INCOMPLETE;
++		if (req->length != 0)
++			queue->flags |= UVC_QUEUE_DROP_INCOMPLETE;
+ 		break;
+ 
+ 	case -ESHUTDOWN:	/* disconnect from host. */
+@@ -463,9 +465,10 @@
+ 			req->no_interrupt = 1;
+ 		}
+ 
++		spin_unlock_irqrestore(&queue->irqlock, flags);
++
+ 		/* Queue the USB request */
+ 		ret = uvcg_video_ep_queue(video, req);
+-		spin_unlock_irqrestore(&queue->irqlock, flags);
+ 
+ 		if (ret < 0) {
+ 			uvcg_queue_cancel(queue, 0);
